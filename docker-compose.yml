@@ -1,0 +1,21 @@
+name: nimbus-web
+
+services:
+  web:
+    build: .
+    image: nimbus-web:latest
+    container_name: nimbus-web
+    restart: unless-stopped
+    env_file:
+      - ${NIMBUS_WEB_ENV_FILE:-./.env.local}
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+
+networks:
+  default:
+    name: nimbus_default
+    external: true
