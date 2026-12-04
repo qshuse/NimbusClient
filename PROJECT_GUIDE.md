@@ -67,7 +67,7 @@ Repo có `Dockerfile` và `docker-compose.yml`. Compose nối container web vào
 NIMBUS_WEB_ENV_FILE=/etc/django/nimbus-web.env docker compose up -d --build
 ```
 
-Jenkins pipeline dùng cách chạy này sau khi đã khởi động DB/MinIO/RabbitMQ, API và LightRAG. Xem `ChatBotAI/DEPLOYMENT.md` để biết toàn bộ thứ tự và tên env files.
+Jenkinsfile trong repo này chỉ deploy web sau khi network và các service phụ thuộc đã sẵn sàng. Xem `ChatBotAI/DEPLOYMENT.md` để biết cách cấu hình ba pipeline và tên env files.
 
 ## Kết nối backend
 
