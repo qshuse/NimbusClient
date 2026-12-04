@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nimbus Test Console",
-  description: "Test upload file (Nimbus API) và hỏi đáp LightRAG",
+  title: "Nimbus | Không gian dữ liệu",
+  description: "Quản lý tài liệu và tri thức Nimbus",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

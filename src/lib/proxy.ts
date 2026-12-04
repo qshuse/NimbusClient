@@ -3,7 +3,7 @@ import "server-only";
 /** Header không được chuyển tiếp (hop-by-hop / do runtime tự đặt). */
 const SKIP_REQUEST_HEADERS = new Set([
   "host", "connection", "content-length", "transfer-encoding", "keep-alive",
-  "upgrade", "accept-encoding", "cookie", "origin", "referer",
+  "upgrade", "accept-encoding", "cookie", "origin", "referer", "authorization",
   // undici (fetch của Node) từ chối header này; curl tự thêm khi body > 1MB
   "expect",
 ]);
