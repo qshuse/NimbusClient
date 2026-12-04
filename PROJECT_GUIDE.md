@@ -59,6 +59,16 @@ npm run start
 
 Production server mặc định dùng cổng `3000`. Nếu cổng đã được dùng, dừng server Next.js cũ trước khi chạy lại.
 
+## Chạy bằng Docker trên server
+
+Repo có `Dockerfile` và `docker-compose.yml`. Compose nối container web vào network external `nimbus_default`, do stack `ChatBotAI` tạo. Trên server, truyền env file ngoài repo:
+
+```bash
+NIMBUS_WEB_ENV_FILE=/etc/django/nimbus-web.env docker compose up -d --build
+```
+
+Jenkins pipeline dùng cách chạy này sau khi đã khởi động DB/MinIO/RabbitMQ, API và LightRAG. Xem `ChatBotAI/DEPLOYMENT.md` để biết toàn bộ thứ tự và tên env files.
+
 ## Kết nối backend
 
 - Nimbus API: <http://localhost:5112/swagger>
