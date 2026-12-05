@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { cn } from "@/lib/format";
-import { nimbus } from "@/lib/nimbus";
-import { rag } from "@/lib/rag";
+import { authService, fileService, ragService } from "@/lib/services";
+import { permissionService } from "@/lib/permissions";
 import { AccessPanel } from "./AccessPanel";
 import { FilesPanel } from "./FilesPanel";
 import { LoginForm, type Session } from "./LoginForm";
@@ -12,9 +12,9 @@ import { UploadPanel } from "./UploadPanel";
 
 type TabId = "overview" | "files" | "knowledge" | "access";
 type Health = "checking" | "up" | "down";
-function useHealth(check: () => Promise<unknown>): Health {
+function useHealth(check: () => Promise<unknown>, enabled: boolean): Health {
   const [health, setHealth] = useState<Health>("checking");
-  useEffect(() => { let alive = true; const run = () => check().then(() => alive && setHealth("up"), () => alive && setHealth("down")); run(); const id = setInterval(run, 30000); return () => { alive = false; clearInterval(id); }; }, [check]);
+  useEffect(() => { let alive = true; if (!enabled) { setHealth("checking"); return () => { alive = false; }; } const run = () => check().then(() => alive && setHealth("up"), () => alive && setHealth("down")); run(); const id = setInterval(run, 30000); return () => { alive = false; clearInterval(id); }; }, [check, enabled]);
   return health;
 }
 function HealthMark({ label, state }: { label: string; state: Health }) {
@@ -31,19 +31,19 @@ export function Console() {
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<TabId>("overview");
   const [refreshSignal, setRefreshSignal] = useState(0);
-  const can = useCallback((permission: string) => session?.permissions.includes("*:*") === true || session?.permissions.includes(permission) === true, [session]);
+  const can = useCallback((permission: string) => permissionService.has(session?.permissions, permission), [session]);
   const filesRead = can("Files:Read"); const canUpload = can("Files:Upload");
   const canUsers = can("Users:Manage"); const canRoles = can("Roles:Manage");
-  const nimbusHealth = useHealth(useCallback(() => nimbus.getUploadConfig(), []));
-  const ragHealth = useHealth(useCallback(() => rag.health(), []));
+  const nimbusHealth = useHealth(useCallback(() => fileService.getUploadConfig(), []), !!session);
+  const ragHealth = useHealth(useCallback(() => ragService.health(), []), !!session && filesRead);
 
-  useEffect(() => { fetch("/api/auth/session", { cache: "no-store" }).then(async response => { if (!response.ok) return null; return (await response.json()).metadata as Session; }).then(setSession).finally(() => setChecking(false)); }, []);
+  useEffect(() => { authService.session().then(setSession).finally(() => setChecking(false)); }, []);
   useEffect(() => { if (tab === "overview" && !canUpload && filesRead) setTab("files"); else if (tab === "overview" && !canUpload && !filesRead && (canUsers || canRoles)) setTab("access"); }, [tab, canUpload, filesRead, canUsers, canRoles]);
   if (checking) return <main className="grid min-h-screen place-items-center text-sm text-muted-foreground">Đang kiểm tra phiên đăng nhập…</main>;
   if (!session) return <LoginForm onLogin={setSession} />;
 
   const visibleTabs = tabs.filter(t => t.id === "overview" ? canUpload || filesRead : t.id === "files" ? filesRead : t.id === "knowledge" ? filesRead : canUsers || canRoles);
-  async function logout() { await fetch("/api/auth/session", { method: "DELETE" }); setSession(null); }
+  async function logout() { await authService.logout(); setSession(null); }
   return <div className="min-h-screen bg-background">
     <header className="sticky top-0 z-10 border-b bg-card/95 backdrop-blur"><div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 sm:px-6">
       <div className="flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-primary text-sm font-bold text-white">N</div><div><p className="text-sm font-semibold tracking-tight">Nimbus</p><p className="text-[11px] text-muted-foreground">Không gian dữ liệu</p></div></div>
