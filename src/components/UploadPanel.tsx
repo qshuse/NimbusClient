@@ -34,6 +34,7 @@ export function UploadPanel({ onUploaded }: { onUploaded?: () => void }) {
   const [running, setRunning] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const nextQueueId = useRef(0);
 
   useEffect(() => {
     fileService.getUploadConfig().then(setConfig).catch((e: Error) => setConfigError(e.message));
@@ -46,7 +47,7 @@ export function UploadPanel({ onUploaded }: { onUploaded?: () => void }) {
     (files: FileList | File[]) => {
       if (!config) return;
       const added = Array.from(files).map<QueueItem>((file) => ({
-        key: `${file.name}-${file.size}-${crypto.randomUUID()}`,
+        key: String(++nextQueueId.current),
         file,
         mode: file.size > config.multipartThresholdBytes ? "Multipart" : "Direct",
         status: "queued",
