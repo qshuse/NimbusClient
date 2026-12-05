@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatBytes, formatDate } from "@/lib/format";
-import { nimbus } from "@/lib/nimbus";
+import { fileService } from "@/lib/services";
 import type { FileObject } from "@/lib/types";
 import { Badge, Button, Card, ErrorBox, Input, Label, Select, StatusBadge } from "./ui";
 
@@ -20,7 +20,7 @@ export function FilesPanel({ refreshSignal, canDownload, canDelete }: { refreshS
     setLoading(true);
     setError(null);
     try {
-      const res = await nimbus.search({ ...applied, pageNumber: page, pageSize: PAGE_SIZE });
+      const res = await fileService.search({ ...applied, pageNumber: page, pageSize: PAGE_SIZE });
       setData({ items: res.metadata ?? [], total: res.totalCount, pages: res.totalPage });
     } catch (e) {
       setError((e as Error).message);
@@ -36,7 +36,7 @@ export function FilesPanel({ refreshSignal, canDownload, canDelete }: { refreshS
   async function remove(file: FileObject) {
     if (!confirm(`Xoá "${file.fileName}"? (xoá trên MinIO, metadata soft delete)`)) return;
     try {
-      await nimbus.remove(file.id);
+      await fileService.remove(file.id);
       load();
     } catch (e) {
       alert((e as Error).message);
@@ -125,7 +125,7 @@ export function FilesPanel({ refreshSignal, canDownload, canDelete }: { refreshS
                   <div className="inline-flex gap-1">
                     {canDownload && f.status === "Completed" && (
                       <a
-                        href={nimbus.downloadUrl(f.id)}
+                        href={fileService.downloadUrl(f.id)}
                         className="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/10"
                       >
                         Tải

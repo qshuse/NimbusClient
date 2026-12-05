@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn, formatBytes } from "@/lib/format";
-import { nimbus, NimbusError } from "@/lib/nimbus";
+import { ApiClientError } from "@/lib/api-client";
+import { fileService } from "@/lib/services";
 import type { FileObject, UploadConfig } from "@/lib/types";
 import { Badge, Button, Card, ErrorBox, Input, Label, ProgressBar, StatusBadge } from "./ui";
 
@@ -35,7 +36,7 @@ export function UploadPanel({ onUploaded }: { onUploaded?: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    nimbus.getUploadConfig().then(setConfig).catch((e: Error) => setConfigError(e.message));
+    fileService.getUploadConfig().then(setConfig).catch((e: Error) => setConfigError(e.message));
   }, []);
 
   const update = (key: string, patch: Partial<QueueItem>) =>
@@ -65,12 +66,12 @@ export function UploadPanel({ onUploaded }: { onUploaded?: () => void }) {
     try {
       const result =
         item.mode === "Multipart"
-          ? await nimbus.uploadMultipart(item.file, ref, (loaded, parts) => update(item.key, { loaded, parts }), controller.signal)
-          : await nimbus.uploadDirect(item.file, ref, (loaded) => update(item.key, { loaded }), controller.signal);
+          ? await fileService.uploadMultipart(item.file, ref, (loaded, parts) => update(item.key, { loaded, parts }), controller.signal)
+          : await fileService.uploadDirect(item.file, ref, (loaded) => update(item.key, { loaded }), controller.signal);
       update(item.key, { status: "done", loaded: item.file.size, result, controller: undefined, finishedAt: performance.now() });
       onUploaded?.();
     } catch (e) {
-      const message = e instanceof NimbusError ? `${e.code}: ${e.message}` : (e as Error).message;
+      const message = e instanceof ApiClientError ? `${e.code}: ${e.message}` : (e as Error).message;
       update(item.key, { status: "error", error: message, controller: undefined, finishedAt: performance.now() });
     }
   }

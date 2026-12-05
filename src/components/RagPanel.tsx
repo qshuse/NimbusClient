@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn, formatDate, splitRagSource } from "@/lib/format";
-import { rag } from "@/lib/rag";
+import { ragService } from "@/lib/services";
 import type { RagDocumentsResponse, RagQueryMode, RagReference } from "@/lib/types";
 import { Badge, Button, Card, ErrorBox, Select, StatusBadge } from "./ui";
 
@@ -34,7 +34,7 @@ export function RagPanel({ refreshSignal }: { refreshSignal: number }) {
 
   const loadDocs = useCallback(async () => {
     try {
-      setDocs(await rag.documents());
+      setDocs(await ragService.documents());
       setDocsError(null);
     } catch (e) {
       setDocsError((e as Error).message);
@@ -54,7 +54,7 @@ export function RagPanel({ refreshSignal }: { refreshSignal: number }) {
 
   async function reprocess() {
     try {
-      const res = await rag.reprocessFailed();
+      const res = await ragService.reprocessFailed();
       setNotice(res.message);
       loadDocs();
     } catch (e) {
@@ -148,7 +148,7 @@ function Chat() {
     const controller = new AbortController();
     controllerRef.current = controller;
     try {
-      await rag.queryStream(
+      await ragService.queryStream(
         query,
         mode,
         {
