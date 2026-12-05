@@ -1,4 +1,4 @@
-import { ApiClient } from "./api-client";
+import { ApiClient, ApiClientError } from "./api-client";
 import { permissionService } from "./permissions";
 import type {
   FileObject, FileRef, MultipartSession, PagedResponse, RagDocumentsResponse, RagQueryMode,
@@ -36,8 +36,16 @@ export interface PermissionCatalogItem extends PermissionGrant {
 export class AuthService extends ApiClient {
   constructor() { super("/api/auth"); }
 
-  login(username: string, password: string) {
-    return this.post<UserSession>("/login", { username, password });
+  async login(username: string, password: string) {
+    await this.post<UserSession>("/login", { username, password });
+    try {
+      return await this.get<UserSession>("/session");
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 401) {
+        throw new ApiClientError("Trình duyệt chưa lưu được phiên đăng nhập. Hãy kiểm tra địa chỉ HTTPS và cài đặt cookie.", 401);
+      }
+      throw error;
+    }
   }
 
   async session(): Promise<UserSession | null> {

@@ -77,6 +77,7 @@ export class ApiClient {
   }
 
   private url(path: string) {
+    if (path.startsWith("?")) return `${this.basePath}${path}`;
     return `${this.basePath}${path.startsWith("/") ? path : `/${path}`}`;
   }
 }
