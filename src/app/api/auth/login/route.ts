@@ -16,6 +16,9 @@ export async function POST(request: Request) {
 
   const response = NextResponse.json(session);
   const expires = new Date(result.metadata.expiresAtUtc);
-  response.cookies.set("nimbus_access_token", token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", expires, path: "/" });
+  const isHttps = new URL(request.url).protocol === "https:"
+    || request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
+  const secure = isHttps || (process.env.NODE_ENV === "production" && process.env.NIMBUS_ALLOW_HTTP_COOKIES !== "true");
+  response.cookies.set("nimbus_access_token", token, { httpOnly: true, sameSite: "lax", secure, expires, path: "/" });
   return response;
 }
