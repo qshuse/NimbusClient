@@ -4,7 +4,7 @@ import { cn } from "@/lib/format";
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-indigo-600 text-white hover:bg-indigo-500 disabled:bg-indigo-600/50",
+  primary: "bg-primary text-white hover:bg-primary/90 disabled:bg-primary/50",
   secondary:
     "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800",
   danger: "bg-rose-600 text-white hover:bg-rose-500 disabled:bg-rose-600/50",
@@ -25,7 +25,7 @@ export function Button({ variant = "primary", className, ...props }: ButtonHTMLA
 }
 
 const field =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-700 dark:bg-zinc-900";
+  "w-full rounded-lg border border-border bg-card px-3 py-1.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(field, className)} {...props} />;
@@ -37,7 +37,7 @@ export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectE
 
 export function Label({ children, hint }: { children: ReactNode; hint?: string }) {
   return (
-    <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+    <span className="mb-1 block text-xs font-medium text-muted-foreground">
       {children}
       {hint && <span className="ml-1 font-normal text-zinc-400">{hint}</span>}
     </span>
@@ -46,9 +46,9 @@ export function Label({ children, hint }: { children: ReactNode; hint?: string }
 
 export function Card({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900/60", className)}>
+    <section className={cn("rounded-xl border border-border bg-card shadow-sm shadow-slate-900/[.025]", className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">{title}</h2>
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
         </header>
@@ -84,7 +84,7 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
 }
 
 export function ProgressBar({ value, tone = "indigo" }: { value: number; tone?: "indigo" | "green" | "red" }) {
-  const color = tone === "green" ? "bg-emerald-500" : tone === "red" ? "bg-rose-500" : "bg-indigo-500";
+  const color = tone === "green" ? "bg-emerald-500" : tone === "red" ? "bg-rose-500" : "bg-primary";
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
       <div className={cn("h-full rounded-full transition-[width] duration-200", color)} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />

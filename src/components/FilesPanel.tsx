@@ -8,7 +8,7 @@ import { Badge, Button, Card, ErrorBox, Input, Label, Select, StatusBadge } from
 
 const PAGE_SIZE = 20;
 
-export function FilesPanel({ refreshSignal }: { refreshSignal: number }) {
+export function FilesPanel({ refreshSignal, canDownload, canDelete }: { refreshSignal: number; canDownload: boolean; canDelete: boolean }) {
   const [filters, setFilters] = useState({ keyword: "", status: "", refName: "", refKey: "" });
   const [applied, setApplied] = useState(filters);
   const [page, setPage] = useState(1);
@@ -123,7 +123,7 @@ export function FilesPanel({ refreshSignal }: { refreshSignal: number }) {
                 <td className="py-2 pr-3 text-xs text-zinc-500">{formatDate(f.createdAt)}</td>
                 <td className="py-2 text-right">
                   <div className="inline-flex gap-1">
-                    {f.status === "Completed" && (
+                    {canDownload && f.status === "Completed" && (
                       <a
                         href={nimbus.downloadUrl(f.id)}
                         className="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/10"
@@ -131,9 +131,9 @@ export function FilesPanel({ refreshSignal }: { refreshSignal: number }) {
                         Tải
                       </a>
                     )}
-                    <Button variant="ghost" className="px-2 py-1 text-xs text-rose-600 dark:text-rose-400" onClick={() => remove(f)}>
+                    {canDelete && <Button variant="ghost" className="px-2 py-1 text-xs text-rose-600" onClick={() => remove(f)}>
                       Xoá
-                    </Button>
+                    </Button>}
                   </div>
                 </td>
               </tr>

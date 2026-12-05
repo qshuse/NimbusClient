@@ -215,7 +215,6 @@ export function UploadPanel({ onUploaded }: { onUploaded?: () => void }) {
                       id <code className="font-mono">{it.result.id}</code>
                       {seconds !== null && ` · ${seconds.toFixed(1)}s`}
                       {it.result.refName && ` · ${it.result.refName}/${it.result.refKey}`}
-                      {" · đã phát event file.uploaded → LightRAG"}
                     </p>
                   )}
                 </li>

@@ -1,4 +1,5 @@
 import { proxy } from "@/lib/proxy";
+import { currentSession } from "@/lib/auth-server";
 
 const LIGHTRAG_URL = process.env.LIGHTRAG_URL ?? "http://localhost:9621";
 const LIGHTRAG_API_KEY = process.env.LIGHTRAG_API_KEY ?? "";
@@ -18,6 +19,12 @@ async function handler(request: Request, ctx: RouteContext<"/api/rag/[...path]">
   const path = (await ctx.params).path.join("/");
   if (!ALLOWED.has(`${request.method} ${path}`)) {
     return Response.json({ detail: `Endpoint ${request.method} /${path} không được mở qua proxy` }, { status: 403 });
+  }
+  const session = await currentSession();
+  const permissions = session?.permissions as string[] | undefined;
+  const required = request.method === "POST" && path === "documents/reprocess_failed" ? "Files:Update" : "Files:Read";
+  if (!permissions || (!permissions.includes("*:*") && !permissions.includes(required))) {
+    return Response.json({ detail: "Bạn không có quyền thực hiện thao tác này" }, { status: session ? 403 : 401 });
   }
   return proxy(request, `${LIGHTRAG_URL}/${path}`, LIGHTRAG_API_KEY ? { "X-API-Key": LIGHTRAG_API_KEY } : {});
 }
