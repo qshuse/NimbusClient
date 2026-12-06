@@ -5,7 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn, formatDate, splitRagSource } from "@/lib/format";
 import { ragService } from "@/lib/services";
-import type { RagDocumentsResponse, RagQueryMode, RagReference } from "@/lib/types";
+import type { ChatQueryMode, RagDocumentsResponse, RagQueryMode, RagReference } from "@/lib/types";
 import { Badge, Button, Card, ErrorBox, Select, StatusBadge } from "./ui";
 
 interface Message {
@@ -14,7 +14,7 @@ interface Message {
   references?: RagReference[];
   error?: string;
   streaming?: boolean;
-  mode?: RagQueryMode;
+  mode?: ChatQueryMode;
 }
 
 const MODES: { value: RagQueryMode; label: string }[] = [
@@ -125,7 +125,9 @@ export function RagPanel({ refreshSignal }: { refreshSignal: number }) {
 function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
-  const [mode, setMode] = useState<RagQueryMode>("mix");
+  const [chatType, setChatType] = useState<"rag" | "direct">("rag");
+  const [ragMode, setRagMode] = useState<RagQueryMode>("mix");
+  const mode = chatType === "direct" ? "bypass" : ragMode;
   const [busy, setBusy] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -168,17 +170,31 @@ function Chat() {
 
   return (
     <Card
-      title="Hỏi đáp (LightRAG)"
+      title="Hỏi đáp"
       className="flex flex-col"
       actions={
         <>
-          <Select value={mode} onChange={(e) => setMode(e.target.value as RagQueryMode)} className="w-auto py-1 text-xs">
-            {MODES.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
+          <Select
+            aria-label="Chế độ hỏi đáp"
+            value={chatType}
+            onChange={(e) => setChatType(e.target.value === "direct" ? "direct" : "rag")}
+            disabled={busy}
+            className="w-auto py-1 text-xs"
+          >
+            <option value="rag">Hỏi tài liệu (RAG)</option>
+            <option value="direct">Chat với DeepSeek</option>
           </Select>
+          {chatType === "rag" && (
+            <Select
+              aria-label="Cách tìm trong tài liệu"
+              value={ragMode}
+              onChange={(e) => setRagMode(e.target.value as RagQueryMode)}
+              disabled={busy}
+              className="w-auto py-1 text-xs"
+            >
+              {MODES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </Select>
+          )}
           <Button variant="ghost" onClick={() => setMessages([])} disabled={busy || !messages.length}>
             Xoá hội thoại
           </Button>
@@ -189,8 +205,7 @@ function Chat() {
         <div className="flex-1 space-y-4 overflow-y-auto pr-1">
           {messages.length === 0 && (
             <div className="flex h-full flex-col items-center justify-center text-center text-sm text-zinc-500">
-              <p>Hỏi về nội dung các file đã upload.</p>
-              <p className="mt-1 text-xs">vd: “Máy CNC-02 công suất bao nhiêu, bao lâu bảo trì một lần?”</p>
+              <p>{chatType === "direct" ? "Đặt câu hỏi chung cho DeepSeek." : "Đặt câu hỏi về tài liệu đã lập chỉ mục."}</p>
             </div>
           )}
           {messages.map((m, i) => (
@@ -210,7 +225,11 @@ function Chat() {
                         <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
                       </div>
                     ) : (
-                      m.streaming && <p className="animate-pulse text-zinc-500">Đang tìm và tổng hợp…</p>
+                      m.streaming && (
+                        <p className="animate-pulse text-zinc-500">
+                          {m.mode === "bypass" ? "DeepSeek đang trả lời…" : "Đang tìm trong tài liệu…"}
+                        </p>
+                      )
                     )}
                     {m.error && <p className="mt-1 text-rose-600">{m.error}</p>}
                     {m.references && m.references.length > 0 && (
@@ -225,7 +244,7 @@ function Chat() {
                         </ul>
                       </div>
                     )}
-                    {m.mode && <p className="mt-1 text-[10px] text-zinc-400">mode: {m.mode}</p>}
+                    {m.mode && <p className="mt-1 text-[10px] text-zinc-500">{m.mode === "bypass" ? "DeepSeek" : "RAG"}</p>}
                   </>
                 )}
               </div>
