@@ -79,6 +79,7 @@ export interface RagDocumentsResponse {
 }
 
 export type RagQueryMode = "mix" | "hybrid" | "local" | "global" | "naive";
+export type ChatQueryMode = RagQueryMode | "bypass";
 
 export interface RagReference {
   reference_id: string;

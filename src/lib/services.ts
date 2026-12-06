@@ -1,7 +1,7 @@
 import { ApiClient, ApiClientError } from "./api-client";
 import { permissionService } from "./permissions";
 import type {
-  FileObject, FileRef, MultipartSession, PagedResponse, RagDocumentsResponse, RagQueryMode,
+  ChatQueryMode, FileObject, FileRef, MultipartSession, PagedResponse, RagDocumentsResponse,
   RagReference, UploadConfig,
 } from "./types";
 
@@ -155,10 +155,10 @@ export class RagService extends ApiClient {
 
   reprocessFailed() { return this.post<{ status: string; message: string }>("/documents/reprocess_failed"); }
 
-  async queryStream(query: string, mode: RagQueryMode, handlers: RagStreamHandlers, signal?: AbortSignal) {
+  async queryStream(query: string, mode: ChatQueryMode, handlers: RagStreamHandlers, signal?: AbortSignal) {
     const response = await this.response("/query/stream", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, mode, stream: true, include_references: true }), signal,
+      body: JSON.stringify({ query, mode, stream: true, include_references: mode !== "bypass" }), signal,
     });
     if (!response.body) throw new Error("LightRAG không trả về nội dung stream");
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
