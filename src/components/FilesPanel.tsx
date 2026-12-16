@@ -1,20 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatBytes, formatDate } from "@/lib/format";
-import { fileService } from "@/lib/services";
+import { fileService } from "@/lib/services/file-service";
 import type { FileObject } from "@/lib/types";
-import { Badge, Button, Card, ErrorBox, Input, Label, Select, StatusBadge } from "./ui";
+import { Icon } from "./Icon";
+import { useLanguage } from "./LanguageProvider";
+import { Badge, Button, Card, EmptyState, ErrorBox, Input, Label, Select, StatusBadge, statusText } from "./ui";
 
 const PAGE_SIZE = 20;
 
 export function FilesPanel({ refreshSignal, canDownload, canDelete }: { refreshSignal: number; canDownload: boolean; canDelete: boolean }) {
-  const [filters, setFilters] = useState({ keyword: "", status: "", refName: "", refKey: "" });
+  const { t, localeTag } = useLanguage();
+  const [filters, setFilters] = useState({ keyword: "", status: "" });
   const [applied, setApplied] = useState(filters);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ items: FileObject[]; total: number; pages: number }>({ items: [], total: 0, pages: 0 });
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [fileToDelete, setFileToDelete] = useState<FileObject | null>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -23,7 +28,7 @@ export function FilesPanel({ refreshSignal, canDownload, canDelete }: { refreshS
       const res = await fileService.search({ ...applied, pageNumber: page, pageSize: PAGE_SIZE });
       setData({ items: res.metadata ?? [], total: res.totalCount, pages: res.totalPage });
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
     } finally {
       setLoading(false);
     }
@@ -33,134 +38,154 @@ export function FilesPanel({ refreshSignal, canDownload, canDelete }: { refreshS
     load();
   }, [load, refreshSignal]);
 
-  async function remove(file: FileObject) {
-    if (!confirm(`Xoá "${file.fileName}"? (xoá trên MinIO, metadata soft delete)`)) return;
+  async function remove() {
+    if (!fileToDelete) return;
+    deleteDialog.current?.close();
     try {
-      await fileService.remove(file.id);
+      await fileService.remove(fileToDelete.id);
       load();
     } catch (e) {
-      alert((e as Error).message);
+      setError(e);
     }
   }
 
   return (
     <Card
-      title={`File trong Nimbus (${data.total})`}
+      title={t("files.section")}
+      icon="folder"
       actions={
-        <Button variant="secondary" onClick={load} disabled={loading}>
-          {loading ? "Đang tải…" : "Làm mới"}
-        </Button>
+        <>
+          <span className="text-sm text-muted-foreground">{t(data.total === 1 ? "files.count.one" : "files.count.other", { count: data.total })}</span>
+          <Button variant="secondary" onClick={load} disabled={loading}>
+            <Icon name="refresh" className="size-4" />
+            {t(loading ? "common.loading" : "common.refresh")}
+          </Button>
+        </>
       }
     >
       <form
-        className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]"
+        className="mb-4 grid gap-3 rounded-lg border bg-muted p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]"
         onSubmit={(e) => {
           e.preventDefault();
           setPage(1);
           setApplied(filters);
         }}
       >
-        <label>
-          <Label>Tên file</Label>
-          <Input value={filters.keyword} onChange={(e) => setFilters({ ...filters, keyword: e.target.value })} placeholder="Tìm theo tên…" />
+        <label className="min-w-0">
+          <Label>{t("common.fileName")}</Label>
+          <Input value={filters.keyword} onChange={(e) => setFilters({ ...filters, keyword: e.target.value })} placeholder={t("files.searchPlaceholder")} />
         </label>
-        <label>
-          <Label>Trạng thái</Label>
+        <label className="min-w-0">
+          <Label>{t("common.status")}</Label>
           <Select value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
-            <option value="">Tất cả</option>
-            <option value="Completed">Completed</option>
-            <option value="Uploading">Uploading</option>
-            <option value="Aborted">Aborted</option>
+            <option value="">{t("common.all")}</option>
+            {(["Completed", "Uploading", "Aborted"] as const).map((status) => (
+              <option key={status} value={status}>{statusText(status, t)}</option>
+            ))}
           </Select>
         </label>
-        <label>
-          <Label>RefName</Label>
-          <Input value={filters.refName} onChange={(e) => setFilters({ ...filters, refName: e.target.value })} placeholder="Product" />
-        </label>
-        <label>
-          <Label>RefKey</Label>
-          <Input value={filters.refKey} onChange={(e) => setFilters({ ...filters, refKey: e.target.value })} placeholder="ID bản ghi" />
-        </label>
         <div className="flex items-end">
-          <Button type="submit" className="w-full">
-            Lọc
+          <Button type="submit" className="min-h-11 w-full">
+            <Icon name="search" className="size-4" /> {t("common.search")}
           </Button>
         </div>
       </form>
 
-      {error && <ErrorBox>{error}</ErrorBox>}
+      {error != null && <div className="mb-4"><ErrorBox error={error} /></div>}
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-sm">
-          <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+      {data.items.length === 0 ? (
+        <div className="rounded-lg border">
+          {loading ? <p role="status" className="px-4 py-9 text-center text-sm text-muted-foreground">{t("common.loadingFiles")}</p> : (
+            <EmptyState icon="folder" title={t(Object.values(applied).some(Boolean) ? "files.notFound" : "common.noFiles")} />
+          )}
+        </div>
+      ) : (
+      <div className="workspace-table-region rounded-lg border">
+        <table role="table" aria-label={t("files.list")} className="workspace-table w-full table-fixed text-left text-sm">
+          <thead>
             <tr>
-              <th className="py-2 pr-3 font-medium">Tên file</th>
-              <th className="py-2 pr-3 font-medium">Dung lượng</th>
-              <th className="py-2 pr-3 font-medium">Kiểu</th>
-              <th className="py-2 pr-3 font-medium">Trạng thái</th>
-              <th className="py-2 pr-3 font-medium">Ref</th>
-              <th className="py-2 pr-3 font-medium">Tạo lúc</th>
-              <th className="py-2 text-right font-medium">Thao tác</th>
+              <th scope="col">{t("common.fileName")}</th>
+              <th scope="col" className="w-24">{t("files.size")}</th>
+              <th scope="col" className="w-28">{t("files.uploadType")}</th>
+              <th scope="col" className="w-32">{t("common.status")}</th>
+              <th scope="col" className="w-40">{t("files.createdAt")}</th>
+              {(canDownload || canDelete) && <th scope="col" className="w-28 text-right">{t("common.actions")}</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+          <tbody>
             {data.items.map((f) => (
-              <tr key={f.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
-                <td className="max-w-[280px] py-2 pr-3">
-                  <div className="truncate font-medium" title={f.fileName}>
-                    {f.fileName}
+              <tr key={f.id}>
+                <td className="table-wide">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary-soft text-primary">
+                      <Icon name="file" className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="wrap-anywhere font-semibold">{f.fileName}</div>
+                    </div>
                   </div>
-                  <div className="truncate font-mono text-[11px] text-zinc-400">{f.id}</div>
                 </td>
-                <td className="py-2 pr-3 tabular-nums">{formatBytes(f.size)}</td>
-                <td className="py-2 pr-3">
-                  <Badge tone={f.uploadType === "Multipart" ? "violet" : "gray"}>{f.uploadType}</Badge>
+                <td className="tabular-nums"><span className="table-cell-label" aria-hidden="true">{t("files.size")}</span>{formatBytes(f.size, localeTag)}</td>
+                <td>
+                  <span className="table-cell-label" aria-hidden="true">{t("files.uploadType")}</span>
+                  <Badge tone={f.uploadType === "Multipart" ? "blue" : "gray"}><span className="whitespace-nowrap">{t(f.uploadType === "Multipart" ? "files.multipart" : "files.direct")}</span></Badge>
                 </td>
-                <td className="py-2 pr-3">
+                <td>
+                  <span className="table-cell-label" aria-hidden="true">{t("common.status")}</span>
                   <StatusBadge status={f.status} />
                 </td>
-                <td className="py-2 pr-3 text-xs">{f.refName ? `${f.refName} / ${f.refKey}` : <span className="text-zinc-400">—</span>}</td>
-                <td className="py-2 pr-3 text-xs text-zinc-500">{formatDate(f.createdAt)}</td>
-                <td className="py-2 text-right">
+                <td className="text-muted-foreground"><span className="table-cell-label" aria-hidden="true">{t("files.createdAt")}</span>{f.createdAt ? formatDate(f.createdAt, localeTag) : t("common.empty")}</td>
+                {(canDownload || canDelete) && <td className="table-wide text-right">
                   <div className="inline-flex gap-1">
                     {canDownload && f.status === "Completed" && (
                       <a
                         href={fileService.downloadUrl(f.id)}
-                        className="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/10"
+                        aria-label={t("files.downloadNamed", { file: f.fileName })}
+                        title={t("common.download")}
+                        className="grid size-10 place-items-center rounded-md text-primary hover:bg-primary-soft"
                       >
-                        Tải
+                        <Icon name="download" className="size-4" />
                       </a>
                     )}
-                    {canDelete && <Button variant="ghost" className="px-2 py-1 text-xs text-rose-600" onClick={() => remove(f)}>
-                      Xoá
+                    {canDelete && <Button variant="ghost" size="icon" className="text-danger hover:bg-danger-soft hover:text-danger" aria-label={t("files.deleteNamed", { file: f.fileName })} title={t("common.delete")} onClick={() => {
+                      setFileToDelete(f);
+                      deleteDialog.current?.showModal();
+                    }}>
+                      <Icon name="trash" className="size-4" />
                     </Button>}
                   </div>
-                </td>
+                </td>}
               </tr>
             ))}
-            {!loading && data.items.length === 0 && (
-              <tr>
-                <td colSpan={7} className="py-8 text-center text-sm text-zinc-500">
-                  Không có file nào
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
       </div>
+      )}
 
       {data.pages > 1 && (
         <div className="mt-4 flex items-center justify-end gap-2 text-sm">
           <Button variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            Trước
+            {t("common.previous")}
           </Button>
-          <span className="tabular-nums text-zinc-500">
-            {page} / {data.pages}
+          <span className="tabular-nums text-muted-foreground">
+            {t("common.page", { page, pages: data.pages })}
           </span>
           <Button variant="secondary" disabled={page >= data.pages} onClick={() => setPage((p) => p + 1)}>
-            Sau
+            {t("common.next")}
           </Button>
         </div>
+      )}
+      {canDelete && (
+        <dialog ref={deleteDialog} aria-labelledby="delete-title" aria-describedby="delete-message"
+          className="workspace-dialog fixed inset-0 m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-xl border bg-card p-4 text-foreground shadow-xl sm:p-5"
+          onClose={() => setFileToDelete(null)}>
+          <h2 id="delete-title" className="text-lg font-bold">{t("files.deleteTitle")}</h2>
+          <p id="delete-message" className="mt-2 wrap-anywhere">{fileToDelete && t("files.deleteConfirm", { file: fileToDelete.fileName })}</p>
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" autoFocus onClick={() => deleteDialog.current?.close()}>{t("common.cancel")}</Button>
+            <Button type="button" variant="danger" onClick={remove}>{t("common.delete")}</Button>
+          </div>
+        </dialog>
       )}
     </Card>
   );
