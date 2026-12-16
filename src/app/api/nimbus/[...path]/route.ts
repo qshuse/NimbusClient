@@ -1,14 +1,13 @@
-import { cookies } from "next/headers";
+import { accessToken } from "@/lib/auth-server";
+import { translateRequest } from "@/lib/i18n";
 import { proxy } from "@/lib/proxy";
+import { nimbusApi } from "@/lib/upstream-api";
 
-const NIMBUS_API_URL = process.env.NIMBUS_API_URL ?? "http://localhost:5112";
-
-/** /api/nimbus/files/... -> {NIMBUS_API_URL}/api/files/... */
 async function handler(request: Request, ctx: RouteContext<"/api/nimbus/[...path]">) {
   const { path } = await ctx.params;
-  const token = (await cookies()).get("nimbus_access_token")?.value;
-  if (!token) return Response.json({ statusCode: 401, metadata: null, error: { code: "UNAUTHORIZED", message: "Vui lòng đăng nhập" } }, { status: 401 });
-  return proxy(request, `${NIMBUS_API_URL}/api/${path.map(encodeURIComponent).join("/")}`, { Authorization: `Bearer ${token}` });
+  const token = await accessToken();
+  if (!token) return Response.json({ statusCode: 401, metadata: null, error: { code: "UNAUTHORIZED", message: translateRequest(request, "error.unauthorized") } }, { status: 401 });
+  return proxy(request, nimbusApi(token), `/${path.map(encodeURIComponent).join("/")}`);
 }
 
 export { handler as GET, handler as POST, handler as PUT, handler as DELETE };
