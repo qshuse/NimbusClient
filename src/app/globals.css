@@ -120,12 +120,6 @@
 
 .workspace-panel { box-shadow: var(--panel-shadow); }
 
-.brand-mark {
-  color: white;
-  background: linear-gradient(145deg, #105790, #238bc9);
-  box-shadow: 0 3px 8px rgb(20 99 166 / .2);
-}
-
 .chat-composer-input { field-sizing: content; max-height: min(28dvh, 11rem); }
 
 .workspace-table-region { container-type: inline-size; }

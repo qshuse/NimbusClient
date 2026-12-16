@@ -1,8 +1,8 @@
 import type { SVGProps } from "react";
+import Image from "next/image";
 import { useLanguage } from "./LanguageProvider";
 
 const paths = {
-  brand: ["M3 7.8 12 3l9 4.8-9 4.8Z", "m3 12 9 4.8 9-4.8", "m3 16.2 9 4.8 9-4.8"],
   book: ["M12 5.5C9 3.5 5.5 3.5 3 4.5v14c3-1 6.5-1 9 1 2.5-2 6-2 9-1v-14c-2.5-1-6-1-9 1Zm0 0v14"],
   overview: ["M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
   file: ["M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"],
@@ -53,10 +53,12 @@ export function Brand({ large = false }: { large?: boolean }) {
   const { t } = useLanguage();
   return (
     <div className="inline-flex items-center gap-3">
-      <span className={`brand-mark grid shrink-0 place-items-center rounded-[10px] ${large ? "size-11" : "size-10"}`}>
-        <Icon name="brand" className="size-[22px]" />
-      </span>
+      <BrandMark size={large ? 44 : 40} />
       <span className="text-[1.22rem] font-bold tracking-[-.045em]">{t("meta.title")}</span>
     </div>
   );
+}
+
+export function BrandMark({ size, className }: { size: number; className?: string }) {
+  return <Image src="/nimbus-mark.png" alt="" width={size} height={size} className={className} unoptimized />;
 }

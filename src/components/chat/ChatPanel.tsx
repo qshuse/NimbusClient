@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chatService } from "@/lib/services/chat-service";
 import type { ChatConversation, ChatMessageRecord, ChatQueryMode, RagQueryMode } from "@/lib/types";
-import { Icon } from "../Icon";
+import { BrandMark, Icon } from "../Icon";
 import { useLanguage } from "../LanguageProvider";
 import { Button, ErrorBox } from "../ui";
 import { ChatComposer } from "./ChatComposer";
@@ -249,9 +249,7 @@ export function ChatPanel() {
               <p role="status" className="my-auto text-center text-sm text-muted-foreground">{t("chat.loadingMessages")}</p>
             ) : messages.length === 0 && messagesError == null && (
               <div className="m-auto flex flex-col items-center gap-4 py-6 text-center sm:py-12">
-                <span className="brand-mark grid size-14 place-items-center rounded-2xl">
-                  <Icon name="brand" className="size-7" />
-                </span>
+                <BrandMark size={56} />
                 <p className="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">
                   {t(chatType === "direct" ? "chat.emptyDirect" : "chat.emptyRag")}
                 </p>

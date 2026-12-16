@@ -5,7 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { splitRagSource } from "@/lib/format";
 import type { ChatQueryMode, RagReference } from "@/lib/types";
-import { Icon } from "../Icon";
+import { BrandMark, Icon } from "../Icon";
 import { useLanguage } from "../LanguageProvider";
 import { Button, ErrorBox } from "../ui";
 
@@ -46,9 +46,7 @@ export function ChatMessage({ message }: { message: ConversationMessage }) {
 
   return (
     <li className="flex items-start gap-2.5 sm:gap-3.5">
-      <span className="brand-mark grid size-9 shrink-0 place-items-center rounded-lg">
-        <Icon name="brand" className="size-4.5" />
-      </span>
+      <BrandMark size={36} className="shrink-0" />
       <div className="min-w-0 flex-1 pt-0.5 text-sm leading-relaxed wrap-anywhere sm:text-base">
         <p className="mb-1 text-sm font-bold">{t("meta.title")}</p>
         {message.content && <div className="markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown></div>}

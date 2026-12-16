@@ -19,6 +19,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: translate(defaultLocale, "meta.title"),
+  icons: {
+    icon: { url: "/nimbus-mark.png", type: "image/png", sizes: "192x192" },
+    apple: { url: "/nimbus-mark.png", sizes: "192x192" },
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
