@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { ComponentPropsWithRef, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { cn } from "@/lib/format";
 import type { MessageKey, Translate } from "@/lib/i18n";
 import { describeError } from "@/lib/i18n/errors";
@@ -19,7 +19,7 @@ const sizes = {
   icon: "size-10 shrink-0",
 } as const;
 
-export function Button({ variant = "primary", size = "md", className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
+export function Button({ variant = "primary", size = "md", className, ...props }: ComponentPropsWithRef<"button"> & {
   variant?: Variant;
   size?: keyof typeof sizes;
 }) {
