@@ -1,18 +1,19 @@
 import "server-only";
 import { cookies } from "next/headers";
+import type { UserSession } from "./services/auth-service";
+import { nimbusApi } from "./upstream-api";
 
-const API_URL = process.env.NIMBUS_API_URL ?? "http://localhost:5112";
+export const ACCESS_TOKEN_COOKIE = "nimbus_access_token";
 
-export async function currentSession(token?: string) {
-  const accessToken = token ?? (await cookies()).get("nimbus_access_token")?.value;
-  if (!accessToken) return null;
-  const response = await fetch(`${API_URL}/api/auth/me`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    cache: "no-store",
-  });
+export async function accessToken() {
+  return (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
+}
+
+export async function currentSession(): Promise<UserSession | null> {
+  const token = await accessToken();
+  if (!token) return null;
+  const response = await nimbusApi(token).send("/auth/me");
   if (!response.ok) return null;
   const body = await response.json();
   return body?.metadata ?? null;
 }
-
-export { API_URL };

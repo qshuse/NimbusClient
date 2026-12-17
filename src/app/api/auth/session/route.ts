@@ -1,23 +1,21 @@
 import { NextResponse } from "next/server";
-import { currentSession } from "@/lib/auth-server";
-import { cookies } from "next/headers";
+import { accessToken, ACCESS_TOKEN_COOKIE, currentSession } from "@/lib/auth-server";
+import { nimbusApi } from "@/lib/upstream-api";
 
 export async function GET() {
   const session = await currentSession();
   if (session) return NextResponse.json({ metadata: session });
   const response = NextResponse.json({ metadata: null }, { status: 401 });
-  response.cookies.delete("nimbus_access_token");
+  response.cookies.delete(ACCESS_TOKEN_COOKIE);
   return response;
 }
 
 export async function DELETE() {
-  const jar = await cookies();
-  const token = jar.get("nimbus_access_token")?.value;
+  const token = await accessToken();
   if (token) {
-    const { API_URL } = await import("@/lib/auth-server");
-    await fetch(`${API_URL}/api/auth/logout`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }).catch(() => undefined);
+    await nimbusApi(token).send("/auth/logout", { method: "POST" }).catch(() => undefined);
   }
   const response = NextResponse.json({ metadata: true });
-  response.cookies.delete("nimbus_access_token");
+  response.cookies.delete(ACCESS_TOKEN_COOKIE);
   return response;
 }

@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn, formatBytes } from "@/lib/format";
-import { ApiClientError } from "@/lib/api-client";
-import { fileService } from "@/lib/services";
-import type { FileObject, UploadConfig } from "@/lib/types";
-import { Badge, Button, Card, ErrorBox, Input, Label, ProgressBar, StatusBadge } from "./ui";
+import { fileService } from "@/lib/services/file-service";
+import type { UploadConfig } from "@/lib/types";
+import { Icon } from "./Icon";
+import { useLanguage } from "./LanguageProvider";
+import { Button, Card, ErrorBox, ProgressBar, StatusBadge } from "./ui";
 
 type ItemStatus = "queued" | "uploading" | "done" | "error";
 
@@ -16,20 +17,14 @@ interface QueueItem {
   status: ItemStatus;
   loaded: number;
   parts?: { done: number; total: number };
-  result?: FileObject;
-  error?: string;
+  error?: unknown;
   controller?: AbortController;
-  startedAt?: number;
-  finishedAt?: number;
 }
 
-const statusLabel: Record<ItemStatus, string> = { queued: "Chờ", uploading: "Đang upload", done: "Xong", error: "Lỗi" };
-
 export function UploadPanel({ onUploaded }: { onUploaded?: () => void }) {
+  const { t, localeTag } = useLanguage();
   const [config, setConfig] = useState<UploadConfig | null>(null);
-  const [configError, setConfigError] = useState<string | null>(null);
-  const [refName, setRefName] = useState("");
-  const [refKey, setRefKey] = useState("");
+  const [configError, setConfigError] = useState<unknown>(null);
   const [items, setItems] = useState<QueueItem[]>([]);
   const [running, setRunning] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -37,7 +32,7 @@ export function UploadPanel({ onUploaded }: { onUploaded?: () => void }) {
   const nextQueueId = useRef(0);
 
   useEffect(() => {
-    fileService.getUploadConfig().then(setConfig).catch((e: Error) => setConfigError(e.message));
+    fileService.getUploadConfig().then(setConfig).catch(setConfigError);
   }, []);
 
   const update = (key: string, patch: Partial<QueueItem>) =>
@@ -58,28 +53,24 @@ export function UploadPanel({ onUploaded }: { onUploaded?: () => void }) {
     [config],
   );
 
-  const refError = (refName.trim() === "") !== (refKey.trim() === "") ? "RefName và RefKey phải nhập cùng nhau" : null;
-
   async function uploadOne(item: QueueItem) {
     const controller = new AbortController();
-    update(item.key, { status: "uploading", loaded: 0, error: undefined, controller, startedAt: performance.now() });
-    const ref = refName.trim() && refKey.trim() ? { refName: refName.trim(), refKey: refKey.trim() } : {};
+    update(item.key, { status: "uploading", loaded: 0, error: undefined, controller });
     try {
-      const result =
-        item.mode === "Multipart"
-          ? await fileService.uploadMultipart(item.file, ref, (loaded, parts) => update(item.key, { loaded, parts }), controller.signal)
-          : await fileService.uploadDirect(item.file, ref, (loaded) => update(item.key, { loaded }), controller.signal);
-      update(item.key, { status: "done", loaded: item.file.size, result, controller: undefined, finishedAt: performance.now() });
+      if (item.mode === "Multipart") {
+        await fileService.uploadMultipart(item.file, {}, (loaded, parts) => update(item.key, { loaded, parts }), controller.signal);
+      } else {
+        await fileService.uploadDirect(item.file, {}, (loaded) => update(item.key, { loaded }), controller.signal);
+      }
+      update(item.key, { status: "done", loaded: item.file.size, controller: undefined });
       onUploaded?.();
     } catch (e) {
-      const message = e instanceof ApiClientError ? `${e.code}: ${e.message}` : (e as Error).message;
-      update(item.key, { status: "error", error: message, controller: undefined, finishedAt: performance.now() });
+      update(item.key, { status: "error", error: e, controller: undefined });
     }
   }
 
   async function uploadAll() {
     setRunning(true);
-    // Lần lượt từng file (multipart tự upload 3 part song song)
     for (const item of items.filter((it) => it.status === "queued" || it.status === "error")) {
       await uploadOne(item);
     }
@@ -89,142 +80,117 @@ export function UploadPanel({ onUploaded }: { onUploaded?: () => void }) {
   const pending = items.filter((it) => it.status === "queued" || it.status === "error").length;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-      <div className="space-y-4">
-        <Card title="Cấu hình upload (từ BE)">
-          {configError && <ErrorBox>Không lấy được upload-config: {configError}</ErrorBox>}
-          {!config && !configError && <p className="text-sm text-zinc-500">Đang tải…</p>}
-          {config && (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-              <dt className="text-zinc-500">Ngưỡng multipart</dt>
-              <dd className="text-right font-medium">&gt; {formatBytes(config.multipartThresholdBytes)}</dd>
-              <dt className="text-zinc-500">Part size</dt>
-              <dd className="text-right font-medium">{formatBytes(config.partSizeBytes)}</dd>
-              <dt className="text-zinc-500">Tối đa (thường)</dt>
-              <dd className="text-right font-medium">{formatBytes(config.maxDirectUploadBytes)}</dd>
-              <dt className="text-zinc-500">Tối đa (multipart)</dt>
-              <dd className="text-right font-medium">{formatBytes(config.maxMultipartUploadBytes)}</dd>
-              <dt className="text-zinc-500">Extension</dt>
-              <dd className="text-right font-medium">{config.allowedExtensions.length ? config.allowedExtensions.join(", ") : "Tất cả"}</dd>
-            </dl>
-          )}
-        </Card>
-
-        <Card title="Gắn với bản ghi (tuỳ chọn)">
-          <div className="space-y-3">
-            <label className="block">
-              <Label hint="tên bảng / entity">RefName</Label>
-              <Input value={refName} onChange={(e) => setRefName(e.target.value)} placeholder="Product" maxLength={100} />
-            </label>
-            <label className="block">
-              <Label hint="ID bản ghi trong bảng đó">RefKey</Label>
-              <Input value={refKey} onChange={(e) => setRefKey(e.target.value)} placeholder="vd: 42 hoặc GUID của product" maxLength={100} />
-            </label>
-            {refError && <p className="text-xs text-rose-600">{refError}</p>}
-          </div>
-        </Card>
-      </div>
-
-      <Card
-        title={`Hàng đợi (${items.length})`}
-        actions={
-          <>
-            <Button variant="ghost" onClick={() => setItems((p) => p.filter((it) => it.status !== "done"))} disabled={running}>
-              Xoá file đã xong
+    <Card
+      title={t("upload.section")}
+      icon="upload"
+      actions={
+        <>
+          {items.some((item) => item.status === "done") && (
+            <Button variant="ghost" onClick={() => setItems((previous) => previous.filter((item) => item.status !== "done"))} disabled={running}>
+              {t("upload.clear")}
             </Button>
-            <Button onClick={uploadAll} disabled={!pending || running || !!refError || !config}>
-              {running ? "Đang upload…" : `Upload ${pending || ""}`}
-            </Button>
-          </>
-        }
-      >
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            addFiles(e.dataTransfer.files);
-          }}
-          onClick={() => inputRef.current?.click()}
-          className={cn(
-            "flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors",
-            dragging
-              ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10"
-              : "border-zinc-300 hover:border-indigo-400 dark:border-zinc-700",
           )}
-        >
-          <p className="text-sm font-medium">Kéo thả file vào đây hoặc bấm để chọn</p>
-          <p className="mt-1 text-xs text-zinc-500">
-            {config ? `File > ${formatBytes(config.multipartThresholdBytes)} tự dùng multipart upload` : "Đang tải cấu hình…"}
-          </p>
-          <input
-            ref={inputRef}
-            type="file"
-            multiple
-            hidden
-            onChange={(e) => {
-              if (e.target.files) addFiles(e.target.files);
-              e.target.value = "";
-            }}
-          />
-        </div>
-
-        {items.length > 0 && (
-          <ul className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
-            {items.map((it) => {
-              const percent = it.file.size ? (it.loaded / it.file.size) * 100 : 100;
-              const seconds = it.startedAt && it.finishedAt ? (it.finishedAt - it.startedAt) / 1000 : null;
-              return (
-                <li key={it.key} className="py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium" title={it.file.name}>
-                      {it.file.name}
-                    </span>
-                    <span className="text-xs text-zinc-500">{formatBytes(it.file.size)}</span>
-                    <Badge tone={it.mode === "Multipart" ? "violet" : "gray"}>{it.mode}</Badge>
-                    <StatusBadge status={it.status} label={statusLabel[it.status]} />
-                    {it.status === "uploading" ? (
-                      <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => it.controller?.abort()}>
-                        Huỷ
-                      </Button>
-                    ) : (
-                      it.status !== "done" && (
-                        <Button
-                          variant="ghost"
-                          className="px-2 py-1 text-xs"
-                          disabled={running}
-                          onClick={() => setItems((p) => p.filter((x) => x.key !== it.key))}
-                        >
-                          Bỏ
-                        </Button>
-                      )
-                    )}
-                  </div>
-                  <div className="mt-2 flex items-center gap-3">
-                    <ProgressBar value={percent} tone={it.status === "error" ? "red" : it.status === "done" ? "green" : "indigo"} />
-                    <span className="w-28 shrink-0 text-right text-xs tabular-nums text-zinc-500">
-                      {it.parts ? `part ${it.parts.done}/${it.parts.total} · ` : ""}
-                      {percent.toFixed(0)}%
-                    </span>
-                  </div>
-                  {it.error && <p className="mt-1 text-xs text-rose-600">{it.error}</p>}
-                  {it.result && (
-                    <p className="mt-1 truncate text-xs text-zinc-500">
-                      id <code className="font-mono">{it.result.id}</code>
-                      {seconds !== null && ` · ${seconds.toFixed(1)}s`}
-                      {it.result.refName && ` · ${it.result.refName}/${it.result.refKey}`}
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <Button onClick={uploadAll} disabled={!pending || running || !config}>
+            <Icon name="upload" className="size-4" /> {running ? t("upload.submitting") : pending > 0
+              ? t(pending === 1 ? "upload.count.one" : "upload.count.other", { count: pending }) : t("upload.submit")}
+          </Button>
+        </>
+      }
+    >
+      {configError != null && <div className="mb-4"><ErrorBox summary="upload.configError" error={configError} /></div>}
+      <input
+        ref={inputRef}
+        aria-label={t("upload.input")}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => {
+          if (event.target.files) addFiles(event.target.files);
+          event.target.value = "";
+        }}
+      />
+      <button
+        type="button"
+        disabled={!config}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          addFiles(event.dataTransfer.files);
+        }}
+        onClick={() => inputRef.current?.click()}
+        className={cn(
+          "group grid min-h-36 w-full justify-items-center rounded-lg border border-dashed px-4 py-5 text-center transition disabled:cursor-not-allowed sm:min-h-40",
+          dragging ? "border-primary bg-primary-soft" : "border-border-strong bg-surface-sunken hover:border-primary hover:bg-primary-soft",
         )}
-      </Card>
-    </div>
+      >
+        <span className="grid size-10 place-items-center rounded-lg border border-primary-border bg-card text-primary">
+          <Icon name="upload" className="size-5" />
+        </span>
+        <span className="mt-3 text-sm font-bold text-primary">{t("upload.drop")}</span>
+        <span className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+          {config ? t("upload.maxSize", { size: formatBytes(config.maxMultipartUploadBytes, localeTag) })
+            : t(configError != null ? "upload.retryConfig" : "upload.loadingConfig")}
+        </span>
+      </button>
+
+      {items.length > 0 && (
+        <ul className="mt-4 divide-y rounded-lg border" aria-label={t("upload.queue")}>
+          {items.map((item) => {
+            const percent = item.file.size ? (item.loaded / item.file.size) * 100 : 100;
+            const percentText = (percent / 100).toLocaleString(localeTag, { style: "percent", maximumFractionDigits: 0 });
+
+            return (
+              <li key={item.key} className="px-3 py-3 sm:px-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary-soft text-primary"><Icon name="file" className="size-4" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold" title={item.file.name}>{item.file.name}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{t("upload.fileInfo", {
+                      size: formatBytes(item.file.size, localeTag), type: t(item.mode === "Multipart" ? "files.multipart" : "files.direct"),
+                    })}</p>
+                  </div>
+                  <StatusBadge status={item.status} />
+                  {item.status === "uploading" ? (
+                    <Button variant="ghost" onClick={() => item.controller?.abort()}>{t("common.cancel")}</Button>
+                  ) : item.status !== "done" && (
+                    <Button variant="ghost" disabled={running} onClick={() => setItems((previous) => previous.filter((entry) => entry.key !== item.key))}>{t("upload.remove")}</Button>
+                  )}
+                </div>
+                <div className="mt-2 flex items-center gap-3">
+                  <ProgressBar value={percent} tone={item.status === "error" ? "red" : item.status === "done" ? "green" : "blue"} />
+                  <span className="shrink-0 text-right text-sm tabular-nums text-muted-foreground">
+                    {item.parts ? t("upload.parts", { ...item.parts, percent: percentText }) : percentText}
+                  </span>
+                </div>
+                {item.error != null && <div className="mt-2"><ErrorBox error={item.error} /></div>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {config && (
+        <details className="mt-4 rounded-lg border bg-muted">
+          <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3 py-2.5 font-semibold marker:content-none">
+            <Icon name="settings" className="size-4 text-primary" />
+            <span className="flex-1 text-sm">{t("upload.limits")}</span>
+            <Icon name="chevron" className="size-4 text-muted-foreground" />
+          </summary>
+          <dl className="grid max-w-xl grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 border-t px-3 py-3 text-sm">
+            <dt className="text-muted-foreground">{t("upload.threshold")}</dt><dd className="font-semibold">{formatBytes(config.multipartThresholdBytes, localeTag)}</dd>
+            <dt className="text-muted-foreground">{t("upload.partSize")}</dt><dd className="font-semibold">{formatBytes(config.partSizeBytes, localeTag)}</dd>
+            <dt className="text-muted-foreground">{t("upload.directMax")}</dt><dd className="font-semibold">{formatBytes(config.maxDirectUploadBytes, localeTag)}</dd>
+            <dt className="text-muted-foreground">{t("upload.multipartMax")}</dt><dd className="font-semibold">{formatBytes(config.maxMultipartUploadBytes, localeTag)}</dd>
+            <dt className="text-muted-foreground">{t("upload.formats")}</dt>
+            <dd className="max-w-36 break-words text-right font-semibold">{config.allowedExtensions.length
+              ? new Intl.ListFormat(localeTag).format(config.allowedExtensions) : t("common.all")}</dd>
+          </dl>
+        </details>
+      )}
+    </Card>
   );
 }

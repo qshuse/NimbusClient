@@ -1,4 +1,3 @@
-// ---------- Nimbus API ----------
 export interface ApiError {
   code: string;
   message: string;
@@ -56,7 +55,6 @@ export interface FileRef {
   refKey?: string;
 }
 
-// ---------- LightRAG ----------
 export type RagDocStatus = "pending" | "processing" | "preprocessed" | "processed" | "failed";
 
 export interface RagDocument {
@@ -84,4 +82,23 @@ export type ChatQueryMode = RagQueryMode | "bypass";
 export interface RagReference {
   reference_id: string;
   file_path: string;
+}
+
+export type ChatMessageStatus = "Streaming" | "Completed" | "Cancelled" | "Failed";
+
+export interface ChatConversation {
+  id: string;
+  title: string;
+  createdAt: string;
+  lastMessageAt: string;
+}
+
+export interface ChatMessageRecord {
+  id: string;
+  role: "User" | "Assistant";
+  content: string;
+  mode: ChatQueryMode;
+  references: RagReference[] | null;
+  status: ChatMessageStatus;
+  createdAt: string;
 }
